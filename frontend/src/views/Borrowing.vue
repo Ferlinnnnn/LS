@@ -26,20 +26,37 @@
     <div v-if="activeTab === 'return'" class="return-section">
       <h2>图书归还</h2>
       <form @submit.prevent="searchBorrowedBooks" class="search-form">
-        <input type="text" v-model="searchTerm" placeholder="按书名搜索已借出图书" />
+        <select v-model="searchField" class="search-select">
+          <option value="title">按书名</option>
+          <option value="borrower">按借阅人</option>
+        </select>
+        <input type="text" v-model="searchTerm" placeholder="请输入搜索内容" />
         <button type="submit" class="gradient-button">搜索</button>
       </form>
 
-      <div class="borrowed-grid">
-        <div v-for="coll in borrowedBooks" :key="coll.id" class="borrowed-card">
-          <h4>{{ coll.book_title }}</h4>
-          <p><strong>作者:</strong> {{ coll.book_author }}</p>
-          <p><strong>借阅人:</strong> {{ coll.borrower_name }}</p>
-          <p><strong>借阅时间:</strong> {{ coll.borrow_time }}</p>
-          <div class="card-actions">
-            <button @click="returnCollection(coll.id)" class="gradient-button">归还</button>
-          </div>
-        </div>
+      <div class="card borrowed-list-card">
+        <table class="borrowed-table">
+          <thead>
+            <tr>
+              <th>书名</th>
+              <th>作者</th>
+              <th>借阅人</th>
+              <th>借阅时间</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="coll in borrowedBooks" :key="coll.id">
+              <td>{{ coll.book_title }}</td>
+              <td>{{ coll.book_author }}</td>
+              <td>{{ coll.borrower_name }}</td>
+              <td>{{ coll.borrow_time }}</td>
+              <td>
+                <button @click="returnCollection(coll.id)" class="btn-small gradient-button">归还</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
        <p v-if="borrowedBooks.length === 0">当前没有已借出的图书。</p>
 
@@ -60,6 +77,7 @@ export default {
     return {
       activeTab: 'borrow',
       borrowedBooks: [],
+      searchField: 'title',
       searchTerm: '',
       borrowData: {
         reader_id: null,
@@ -83,9 +101,12 @@ export default {
     }
   },
   methods: {
-    async fetchBorrowedBooks(page = this.currentPage, title = this.searchTerm) {
+    async fetchBorrowedBooks(page = this.currentPage) {
       try {
-        const params = { page, per_page: 10, title };
+        const params = { page, per_page: 10 };
+        if (this.searchTerm) {
+            params[this.searchField] = this.searchTerm;
+        }
         const response = await axios.get('http://127.0.0.1:5000/api/borrowed-collections', { params });
         this.borrowedBooks = response.data.collections;
         this.totalPages = response.data.total_pages;
@@ -152,7 +173,7 @@ export default {
 }
 
 .tabs button.active {
-  background-color: #fff;
+  background-color: #6ce30a7e;
   border-bottom: 1px solid #fff;
 }
 
@@ -161,7 +182,7 @@ export default {
   display: flex;
   flex-direction: column;
   gap: 1rem;
-  max-width: 400px;
+  max-width: 600px; /* Increased from 400px */
 }
 
 .borrow-form div {
@@ -174,7 +195,7 @@ export default {
   border: none;
   border-radius: 4px;
   color: white;
-  background-image: linear-gradient(to right, #4facfe 0%, #00f2fe 100%);
+  background-image: linear-gradient(to right, #4facfe 0%, #01f3e746 100%);
   cursor: pointer;
 }
 
@@ -198,5 +219,38 @@ export default {
   align-items: center;
   margin-top: 2rem;
   gap: 1rem;
+}
+
+/* Table Styles */
+.borrowed-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 1rem;
+}
+
+.borrowed-table th,
+.borrowed-table td {
+  border: 1px solid #e0e0e0;
+  padding: 12px;
+  text-align: left;
+}
+
+.borrowed-table th {
+  background-color: #f8f9fa;
+  font-weight: 600;
+  color: #495057;
+}
+
+.borrowed-table tr:hover {
+  background-color: #f1f3f5;
+}
+
+.btn-small {
+  padding: 0.4rem 0.8rem;
+  border-radius: 4px;
+  border: none;
+  cursor: pointer;
+  color: white;
+  font-size: 0.9rem;
 }
 </style>

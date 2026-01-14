@@ -2,17 +2,33 @@
   <div id="app-container" v-if="!isLoginPage">
     <aside class="sidebar">
       <div class="sidebar-header">
-        <h2>图书管理系统</h2>
+        <h2>图书管理</h2>
       </div>
       <nav class="main-nav">
-        <RouterLink to="/home">首页</RouterLink>
-        <RouterLink to="/readers">读者管理</RouterLink>
-        <RouterLink to="/publishers">出版社管理</RouterLink>
-        <RouterLink to="/books">图书管理</RouterLink>
-        <RouterLink to="/collections">馆藏管理</RouterLink>
-        <RouterLink to="/borrow">借阅/归还</RouterLink>
-        <RouterLink to="/fines">罚款管理</RouterLink>
-        <RouterLink to="/about">关于</RouterLink>
+        <RouterLink to="/home" class="nav-item">
+          <span class="icon">🏠</span> 首页
+        </RouterLink>
+        <RouterLink to="/readers" class="nav-item">
+          <span class="icon">👥</span> 读者管理
+        </RouterLink>
+        <RouterLink to="/publishers" class="nav-item">
+          <span class="icon">🏢</span> 出版社管理
+        </RouterLink>
+        <RouterLink to="/books" class="nav-item">
+          <span class="icon">📚</span> 图书管理
+        </RouterLink>
+        <RouterLink to="/collections" class="nav-item">
+          <span class="icon">🗄️</span> 馆藏管理
+        </RouterLink>
+        <RouterLink to="/borrow" class="nav-item">
+          <span class="icon">📖</span> 借阅/归还
+        </RouterLink>
+        <RouterLink to="/fines" class="nav-item">
+          <span class="icon">💰</span> 罚款管理
+        </RouterLink>
+        <RouterLink to="/about" class="nav-item">
+          <span class="icon">ℹ️</span> 关于
+        </RouterLink>
       </nav>
     </aside>
     <main class="main-content">
@@ -35,67 +51,110 @@ export default {
 </script>
 
 <style>
-/* 全局样式 */
+/* 全局样式 - iOS 风格 */
+:root {
+  --ios-system-blue: #007AFF;
+  --ios-system-gray6: #F2F2F7;
+  --ios-separator: #C6C6C8;
+  --ios-text-primary: #000000;
+  --ios-text-secondary: #8E8E93;
+}
+
 body {
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  background-color: #f0f2f5;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+  background-color: #fff;
+  color: var(--ios-text-primary);
+  -webkit-font-smoothing: antialiased;
 }
 
 #app-container {
   display: flex;
   height: 100vh;
+  background-color: #fff;
 }
 
-/* 侧边栏样式 */
+/* 侧边栏样式 - iPadOS Sidebar 风格 */
 .sidebar {
-  width: 240px;
-  background-color: #2c3e50;
-  color: white;
+  width: 260px;
+  background-color: var(--ios-system-gray6);
+  color: var(--ios-text-primary);
   display: flex;
   flex-direction: column;
+  border-right: 1px solid rgba(0, 0, 0, 0.1);
+  padding: 10px;
+  box-sizing: border-box;
 }
 
 .sidebar-header {
-  padding: 1.5rem;
-  text-align: center;
-  border-bottom: 1px solid #34495e;
+  padding: 1.5rem 1rem;
+  margin-bottom: 0.5rem;
 }
 
 .sidebar-header h2 {
   margin: 0;
-  font-size: 1.5rem;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  color: var(--ios-text-primary);
 }
 
 .main-nav {
   flex-grow: 1;
   display: flex;
   flex-direction: column;
+  gap: 4px;
 }
 
-.main-nav a {
-  padding: 1rem 1.5rem;
-  color: #bdc3c7;
+.nav-item {
+  display: flex;
+  align-items: center;
+  padding: 10px 12px;
+  color: var(--ios-text-primary);
   text-decoration: none;
-  transition: background-color 0.3s, color 0.3s;
-  border-left: 3px solid transparent;
+  border-radius: 10px;
+  transition: background-color 0.2s;
+  font-size: 15px;
+  font-weight: 500;
 }
 
-.main-nav a:hover {
-  background-color: #34495e;
-  color: white;
+.nav-item .icon {
+  margin-right: 10px;
+  font-size: 18px;
 }
 
-.main-nav a.router-link-exact-active {
-  background-color: #1abc9c;
-  color: white;
-  border-left-color: #16a085;
+.nav-item:hover {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+
+.nav-item.router-link-exact-active,
+.nav-item.router-link-active:not([href="/home"]) { /* 防止 /home 激活时干扰其他 */
+  background-color: rgba(0, 122, 255, 0.15); /* Light Blue bg */
+  color: var(--ios-system-blue);
+  font-weight: 600;
 }
 
 /* 主内容区样式 */
 .main-content {
   flex-grow: 1;
-  padding: 2rem;
+  padding: 2rem 3rem;
   overflow-y: auto;
+  background-color: #fff;
+}
+
+/* 滚动条美化 */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #D1D1D6;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #AEAEB2;
 }
 </style>

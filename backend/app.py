@@ -187,8 +187,15 @@ def handle_books():
         
         query = Book.query.options(joinedload(Book.publisher))
         search_title = request.args.get('title')
+        search_author = request.args.get('author')
+        search_isbn = request.args.get('isbn')
+
         if search_title:
             query = query.filter(Book.title.like(f"%{search_title}%"))
+        if search_author:
+            query = query.filter(Book.author.like(f"%{search_author}%"))
+        if search_isbn:
+            query = query.filter(Book.isbn.like(f"%{search_isbn}%"))
         
         pagination = query.paginate(page=page, per_page=per_page, error_out=False)
         books = pagination.items
@@ -262,8 +269,15 @@ def handle_collections():
         )
         
         search_title = request.args.get('title')
+        search_author = request.args.get('author')
+        search_isbn = request.args.get('isbn')
+
         if search_title:
             query = query.filter(Book.title.like(f"%{search_title}%"))
+        if search_author:
+            query = query.filter(Book.author.like(f"%{search_author}%"))
+        if search_isbn:
+            query = query.filter(Book.isbn.like(f"%{search_isbn}%"))
 
         pagination = query.paginate(page=page, per_page=per_page, error_out=False)
         collections = pagination.items
@@ -290,6 +304,19 @@ def handle_collections():
 
     if request.method == 'POST':
         data = request.get_json()
+        
+        # 批量添加支持
+        if 'book_ids' in data and isinstance(data['book_ids'], list):
+            book_ids = data['book_ids']
+            created_count = 0
+            for bid in book_ids:
+                if bid: # 确保id有效
+                    new_collection = LibraryCollection(book_id=bid)
+                    db.session.add(new_collection)
+                    created_count += 1
+            db.session.commit()
+            return jsonify({'message': f'成功添加 {created_count} 本图书到馆藏'}), 201
+
         if 'book_id' not in data:
             return jsonify({'message': '缺少 book_id'}), 400
         
@@ -447,8 +474,12 @@ def get_borrowed_collections():
     )
     
     search_title = request.args.get('title')
+    search_borrower = request.args.get('borrower')
+
     if search_title:
         query = query.filter(Book.title.like(f"%{search_title}%"))
+    if search_borrower:
+        query = query.filter(LibraryCollection.borrower_name.like(f"%{search_borrower}%"))
 
     pagination = query.paginate(page=page, per_page=per_page, error_out=False)
     collections = pagination.items

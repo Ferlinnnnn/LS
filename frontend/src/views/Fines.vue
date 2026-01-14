@@ -7,15 +7,31 @@
       <button @click="fetchFines(1)" class="search-button">搜索</button>
     </div>
 
-    <div v-if="fines.length > 0" class="fines-grid">
-      <div v-for="fine in fines" :key="fine.borrow_record_id" class="fine-card">
-        <h4>{{ fine.book_title }}</h4>
-        <p><strong>读者:</strong> {{ fine.reader_name }}</p>
-        <p><strong>应还日期:</strong> {{ fine.due_date }}</p>
-        <p><strong>归还日期:</strong> {{ fine.return_date }}</p>
-        <p class="fine-amount"><strong>罚款金额:</strong> {{ fine.fine_amount.toFixed(2) }} 元</p>
-        <button @click="payFine(fine.borrow_record_id)" class="pay-button">缴纳罚款</button>
-      </div>
+    <div v-if="fines.length > 0" class="card fine-list-card">
+      <table class="fine-table">
+        <thead>
+          <tr>
+            <th>书名</th>
+            <th>读者</th>
+            <th>应还日期</th>
+            <th>归还日期</th>
+            <th>罚款金额</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="fine in fines" :key="fine.borrow_record_id">
+            <td>{{ fine.book_title }}</td>
+            <td>{{ fine.reader_name }}</td>
+            <td>{{ fine.due_date }}</td>
+            <td>{{ fine.return_date }}</td>
+            <td class="fine-amount">{{ fine.fine_amount.toFixed(2) }} 元</td>
+            <td>
+              <button @click="payFine(fine.borrow_record_id)" class="btn-small pay-btn">缴纳罚款</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
     </div>
     <p v-else class="no-data">没有找到匹配的罚款记录。</p>
 
@@ -219,5 +235,42 @@ export default {
   text-align: center;
   margin-top: 1rem;
   color: #dc3545;
+}
+
+/* Table Styles */
+.fine-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 1rem;
+}
+
+.fine-table th,
+.fine-table td {
+  border: 1px solid #e0e0e0;
+  padding: 12px;
+  text-align: left;
+}
+
+.fine-table th {
+  background-color: #f8f9fa;
+  font-weight: 600;
+  color: #495057;
+}
+
+.fine-table tr:hover {
+  background-color: #f1f3f5;
+}
+
+.btn-small {
+  padding: 0.4rem 0.8rem;
+  border-radius: 4px;
+  border: none;
+  cursor: pointer;
+  color: white;
+  font-size: 0.9rem;
+}
+
+.pay-btn {
+  background-image: linear-gradient(to right, #dc3545 0%, #f7797d 100%);
 }
 </style>

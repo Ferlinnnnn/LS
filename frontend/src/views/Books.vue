@@ -2,33 +2,46 @@
   <div class="books-container">
     <h2 class="page-title">图书基本信息管理</h2>
 
-    <!-- 搜索 -->
+    <!-- 搜索栏 + 添加按钮 -->
     <div class="card search-card">
-      <form @submit.prevent="searchBooks" class="search-form">
-        <input type="text" v-model="searchTerm" placeholder="按书名搜索..." class="search-input" />
-        <button type="submit" class="btn search-btn">搜索</button>
-      </form>
+      <div class="search-bar">
+        <select v-model="searchField" class="search-select">
+          <option value="title">按书名</option>
+          <option value="author">按作者</option>
+          <option value="isbn">按ISBN</option>
+        </select>
+        <input type="text" v-model="searchValue" placeholder="请输入搜索内容..." class="search-input" />
+        <button @click="searchBooks" class="btn search-btn">搜索</button>
+      </div>
+      <button @click="openAddModal" class="btn add-btn-icon" title="添加图书">+</button>
     </div>
 
-    <!-- 添加图书 -->
-    <div class="card add-book-card">
-      <h3 class="card-title">添加新图书</h3>
-      <form @submit.prevent="addBook" class="add-book-form">
-        <div class="form-row">
-          <input type="text" v-model="newBook.title" placeholder="书名" required />
-          <input type="text" v-model="newBook.author" placeholder="作者" required />
-        </div>
-        <div class="form-row">
-          <select v-model="newBook.publisher_id" required>
-            <option disabled value="">请选择出版社</option>
-            <option v-for="p in publishers" :key="p.id" :value="p.id">{{ p.name }}</option>
-          </select>
-          <input type="date" v-model="newBook.publication_date" required />
-          <input type="text" v-model="newBook.isbn" placeholder="ISBN" required />
-        </div>
-        <button type="submit" class="btn add-btn">确认添加</button>
-        <p v-if="errorMessage" class="error-message">{{ errorMessage }}</p>
-      </form>
+    <!-- 添加图书弹窗 -->
+    <div v-if="showAddModal" class="modal-overlay" @click.self="closeAddModal">
+      <div class="modal-content">
+        <h3 class="modal-title">添加新图书</h3>
+        <form @submit.prevent="addBook" class="add-book-form">
+          <div class="form-row">
+            <input type="text" v-model="newBook.title" placeholder="书名" required />
+            <input type="text" v-model="newBook.author" placeholder="作者" required />
+          </div>
+          <div class="form-row">
+            <select v-model="newBook.publisher_id" required>
+              <option disabled value="">请选择出版社</option>
+              <option v-for="p in publishers" :key="p.id" :value="p.id">{{ p.name }}</option>
+            </select>
+            <input type="date" v-model="newBook.publication_date" required />
+          </div>
+          <div class="form-row">
+            <input type="text" v-model="newBook.isbn" placeholder="ISBN" required />
+          </div>
+          <p v-if="errorMessage" class="error-message">{{ errorMessage }}</p>
+          <div class="modal-actions">
+            <button type="submit" class="btn add-btn">确认添加</button>
+            <button type="button" @click="closeAddModal" class="btn cancel-btn">取消</button>
+          </div>
+        </form>
+      </div>
     </div>
 
     <!-- 图书列表 -->
@@ -94,7 +107,9 @@ export default {
     return {
       books: [],
       publishers: [],
-      searchTerm: '',
+      searchField: 'title',
+      searchValue: '',
+      showAddModal: false,
       newBook: {
         title: '',
         author: '',
@@ -115,13 +130,17 @@ export default {
     this.fetchPublishers();
   },
   methods: {
-    async fetchBooks(page = this.currentPage, title = this.searchTerm) {
+    async fetchBooks(page = this.currentPage) {
       try {
         const params = {
           page,
           per_page: 10,
-          title: title
         };
+        // 动态添加搜索参数
+        if (this.searchValue) {
+            params[this.searchField] = this.searchValue;
+        }
+
         const response = await axios.get('http://127.0.0.1:5000/api/books', { params });
         this.books = response.data.books;
         this.totalPages = response.data.total_pages;
@@ -140,7 +159,7 @@ export default {
       }
     },
     searchBooks() {
-      this.currentPage = 1; // 重置到第一页
+      this.currentPage = 1;
       this.fetchBooks();
     },
     changePage(page) {
@@ -148,12 +167,21 @@ export default {
         this.fetchBooks(page);
       }
     },
+    openAddModal() {
+        this.showAddModal = true;
+        this.errorMessage = '';
+        this.resetNewBook();
+    },
+    closeAddModal() {
+        this.showAddModal = false;
+    },
     async addBook() {
       this.errorMessage = '';
       try {
         await axios.post('http://127.0.0.1:5000/api/books', this.newBook);
         this.resetNewBook();
-        this.fetchBooks(1); // 添加后回到第一页
+        this.closeAddModal();
+        this.fetchBooks(1);
       } catch (error) {
         this.errorMessage = error.response?.data?.message || '添加图书失败';
         console.error('添加图书失败:', error);
@@ -220,29 +248,94 @@ export default {
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
 }
 
-.card-title {
-  font-size: 1.5rem;
-  color: #34495e;
-  margin-bottom: 1.5rem;
-  border-bottom: 2px solid #e0e0e0;
-  padding-bottom: 0.5rem;
+.search-card {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
 }
 
-/* Forms */
-.search-form, .add-book-form {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
+.search-bar {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex: 1;
 }
 
-.search-form {
-  flex-direction: row;
-  align-items: center;
+.search-select {
+    padding: 0.8rem;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    background-color: white;
+    width: auto;
+}
+
+.search-input {
+  max-width: 400px;
+  flex-grow: 1;
+}
+
+.add-btn-icon {
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    font-size: 2rem;
+    padding: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: linear-gradient(45deg, #2ecc71, #27ae60);
+    box-shadow: 0 4px 10px rgba(46, 204, 113, 0.3);
+}
+
+/* Modal Styles */
+.modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0, 0, 0, 0.5);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 1000;
+    backdrop-filter: blur(5px);
+}
+
+.modal-content {
+    background: white;
+    padding: 2rem;
+    border-radius: 12px;
+    width: 90%;
+    max-width: 600px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+    animation: modal-pop 0.3s ease-out;
+}
+
+@keyframes modal-pop {
+    from { transform: scale(0.9); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+}
+
+.modal-title {
+    font-size: 1.5rem;
+    margin-bottom: 1.5rem;
+    color: #333;
+    border-bottom: 2px solid #f0f0f0;
+    padding-bottom: 0.5rem;
+}
+
+.modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 1rem;
+    margin-top: 1.5rem;
 }
 
 .form-row {
   display: flex;
   gap: 1rem;
+  margin-bottom: 1rem;
 }
 
 .form-row > * {
@@ -288,7 +381,6 @@ select:focus {
 
 .add-btn {
   background: linear-gradient(45deg, #2ecc71, #27ae60);
-  align-self: flex-start;
 }
 
 .btn-small {

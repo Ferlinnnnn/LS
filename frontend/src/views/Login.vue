@@ -1,15 +1,14 @@
 <template>
   <div class="login-container">
     <div class="login-box">
-      <h1>图书管理系统</h1>
+      <h1 class="login-title">图书管理系统</h1>
+      <p class="login-subtitle">请登录以继续</p>
       <form @submit.prevent="login">
         <div class="input-group">
-          <label for="username">用户名</label>
-          <input type="text" id="username" v-model="username" required placeholder="请输入用户名" />
+          <input type="text" id="username" v-model="username" required placeholder="用户名" class="ios-input" />
         </div>
         <div class="input-group">
-          <label for="password">密码</label>
-          <input type="password" id="password" v-model="password" required placeholder="请输入密码" />
+          <input type="password" id="password" v-model="password" required placeholder="密码" class="ios-input" />
         </div>
         <button type="submit" class="login-button">登 录</button>
       </form>
@@ -40,7 +39,7 @@ export default {
         // 登录成功后，可以重定向到主页
         this.$router.push('/home');
       } catch (error) {
-        this.errorMessage = error.response.data.message;
+        this.errorMessage = error.response?.data?.message || '登录失败，请重试';
       }
     }
   }
@@ -53,61 +52,92 @@ export default {
   justify-content: center;
   align-items: center;
   height: 100vh;
-  background-color: #f0f2f5;
+  background-color: #F2F2F7; /* iOS systemGray6 */
+  background-image: radial-gradient(circle at 50% 30%, #e0eaff 0%, #F2F2F7 60%);
 }
 
 .login-box {
-  background: #fff;
-  padding: 2rem;
-  border-radius: 8px;
-  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+  background: rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  padding: 3rem;
+  border-radius: 24px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.08);
   width: 100%;
-  max-width: 400px;
+  max-width: 440px;
   text-align: center;
+  border: 1px solid rgba(255, 255, 255, 0.5);
 }
 
-h1 {
-  margin-bottom: 1.5rem;
-  color: #333;
+.login-title {
+  margin-bottom: 0.5rem;
+  color: #000;
+  font-weight: 700;
+  font-size: 1.8rem;
+  letter-spacing: -0.5px;
+}
+
+.login-subtitle {
+  color: #8E8E93; /* iOS systemGray */
+  margin-bottom: 2rem;
+  font-size: 0.95rem;
 }
 
 .input-group {
-  margin-bottom: 1.5rem;
+  margin-bottom: 1.2rem;
   text-align: left;
 }
 
-.input-group label {
-  display: block;
-  margin-bottom: 0.5rem;
-  color: #555;
+.ios-input {
+  width: 100%;
+  padding: 16px;
+  border: none;
+  background-color: #F2F2F7; /* iOS systemGray6 */
+  border-radius: 14px;
+  box-sizing: border-box;
+  font-size: 17px; /* iOS standard body size */
+  color: #000;
+  transition: all 0.2s ease;
 }
 
-.input-group input {
-  width: 100%;
-  padding: 0.75rem;
-  border: 1px solid #ccc;
-  border-radius: 4px;
-  box-sizing: border-box;
+.ios-input:focus {
+  outline: none;
+  background-color: #fff;
+  box-shadow: 0 0 0 2px #007AFF; /* iOS Blue */
+}
+
+.ios-input::placeholder {
+  color: #AEAEB2; /* iOS systemGray2 */
 }
 
 .login-button {
   width: 100%;
-  padding: 0.75rem;
+  padding: 16px;
   border: none;
-  border-radius: 4px;
-  background-color: #007bff;
+  border-radius: 14px;
+  background-color: #007AFF; /* iOS Blue */
   color: white;
-  font-size: 1rem;
+  font-size: 17px;
+  font-weight: 600;
   cursor: pointer;
-  transition: background-color 0.3s;
+  transition: transform 0.1s, opacity 0.2s;
+  margin-top: 1rem;
 }
 
 .login-button:hover {
-  background-color: #0056b3;
+  opacity: 0.9;
+}
+
+.login-button:active {
+  transform: scale(0.98);
 }
 
 .error-message {
-  color: #dc3545;
-  margin-top: 1rem;
+  color: #FF3B30; /* iOS Red */
+  margin-top: 1.5rem;
+  font-size: 0.9rem;
+  background: rgba(255, 59, 48, 0.1);
+  padding: 10px;
+  border-radius: 10px;
 }
 </style>

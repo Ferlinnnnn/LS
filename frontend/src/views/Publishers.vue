@@ -2,22 +2,28 @@
   <div class="publishers-container">
     <h2 class="page-title">出版社信息管理</h2>
 
-    <!-- 搜索 -->
+    <!-- 搜索栏 + 添加按钮 -->
     <div class="card search-card">
-      <form @submit.prevent="searchPublishers" class="search-form">
+      <div class="search-bar">
         <input type="text" v-model="searchName" placeholder="按名称搜索..." class="search-input" />
-        <button type="submit" class="btn search-btn">搜索</button>
-      </form>
+        <button @click="searchPublishers" class="btn search-btn">搜索</button>
+      </div>
+      <button @click="openAddModal" class="btn add-btn-icon" title="添加出版社">+</button>
     </div>
 
-    <!-- 添加出版社 -->
-    <div class="card add-publisher-card">
-      <h3 class="card-title">添加新出版社</h3>
-      <form @submit.prevent="addPublisher" class="add-publisher-form">
-        <input type="text" v-model="newPublisher.name" placeholder="出版社名称" required />
-        <button type="submit" class="btn add-btn">确认添加</button>
-        <p v-if="errorMessage" class="error-message">{{ errorMessage }}</p>
-      </form>
+    <!-- 添加出版社弹窗 -->
+    <div v-if="showAddModal" class="modal-overlay" @click.self="closeAddModal">
+      <div class="modal-content">
+        <h3 class="modal-title">添加新出版社</h3>
+        <form @submit.prevent="addPublisher" class="add-publisher-form">
+          <input type="text" v-model="newPublisher.name" placeholder="出版社名称" required />
+          <p v-if="errorMessage" class="error-message">{{ errorMessage }}</p>
+          <div class="modal-actions">
+            <button type="submit" class="btn add-btn">确认添加</button>
+            <button type="button" @click="closeAddModal" class="btn cancel-btn">取消</button>
+          </div>
+        </form>
+      </div>
     </div>
 
     <!-- 出版社列表 -->
@@ -76,6 +82,7 @@ export default {
       currentPage: 1,
       totalPages: 1,
       totalItems: 0,
+      showAddModal: false,
     };
   },
   created() {
@@ -103,11 +110,20 @@ export default {
         this.fetchPublishers(page);
       }
     },
+    openAddModal() {
+        this.showAddModal = true;
+        this.errorMessage = '';
+        this.newPublisher.name = '';
+    },
+    closeAddModal() {
+        this.showAddModal = false;
+    },
     async addPublisher() {
       this.errorMessage = '';
       try {
         await axios.post('http://127.0.0.1:5000/api/publishers', this.newPublisher);
         this.newPublisher.name = '';
+        this.closeAddModal();
         this.fetchPublishers(1);
       } catch (error) {
         this.errorMessage = error.response?.data?.message || '添加出版社失败';
@@ -177,23 +193,84 @@ export default {
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
 }
 
-.card-title {
-  font-size: 1.5rem;
-  color: #34495e;
-  margin-bottom: 1.5rem;
-  border-bottom: 2px solid #e0e0e0;
-  padding-bottom: 0.5rem;
+.search-card {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
 }
 
-/* Forms */
-.search-form, .add-publisher-form {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
+.search-bar {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex: 1;
+}
+
+.search-input {
+  max-width: 400px;
+  flex-grow: 1;
+}
+
+.add-btn-icon {
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    font-size: 2rem;
+    padding: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: linear-gradient(45deg, #2ecc71, #27ae60);
+    box-shadow: 0 4px 10px rgba(46, 204, 113, 0.3);
+}
+
+/* Modal Styles */
+.modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0, 0, 0, 0.5);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 1000;
+    backdrop-filter: blur(5px);
+}
+
+.modal-content {
+    background: white;
+    padding: 2rem;
+    border-radius: 12px;
+    width: 90%;
+    max-width: 500px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+    animation: modal-pop 0.3s ease-out;
+}
+
+@keyframes modal-pop {
+    from { transform: scale(0.9); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+}
+
+.modal-title {
+    font-size: 1.5rem;
+    margin-bottom: 1.5rem;
+    color: #333;
+    border-bottom: 2px solid #f0f0f0;
+    padding-bottom: 0.5rem;
+}
+
+.modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 1rem;
+    margin-top: 1.5rem;
 }
 
 input[type="text"] {
-  flex-grow: 1;
+  width: 100%;
   padding: 0.8rem 1rem;
   border: 1px solid #ccc;
   border-radius: 4px;
