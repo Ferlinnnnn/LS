@@ -1,59 +1,47 @@
 <template>
-  <div>
+  <div class="collections-container">
     <h2>图书馆藏信息管理</h2>
 
-    <!-- 搜索 -->
-    <form @submit.prevent="searchCollections">
-      <input type="text" v-model="searchTerm" placeholder="按书名搜索" />
-      <button type="submit">搜索</button>
-    </form>
+    <div class="controls-container">
+      <form @submit.prevent="searchCollections" class="search-form">
+        <input type="text" v-model="searchTerm" placeholder="按书名搜索" />
+        <button type="submit" class="gradient-button">搜索</button>
+      </form>
 
-    <hr />
+      <div class="add-collection-form">
+        <h3>添加新馆藏</h3>
+        <form @submit.prevent="addCollection">
+          <select v-model="newCollection.book_id" required>
+            <option disabled value="">请选择要入库的图书</option>
+            <option v-for="book in allBooks" :key="book.id" :value="book.id">{{ book.title }}</option>
+          </select>
+          <button type="submit" class="gradient-button">添加馆藏副本</button>
+          <p v-if="errorMessage" class="error-message">{{ errorMessage }}</p>
+        </form>
+      </div>
+    </div>
 
-    <!-- 添加馆藏 -->
-    <h3>添加新馆藏</h3>
-    <form @submit.prevent="addCollection">
-      <select v-model="newCollection.book_id" required>
-        <option disabled value="">请选择要入库的图书</option>
-        <option v-for="book in allBooks" :key="book.id" :value="book.id">{{ book.title }}</option>
-      </select>
-      <button type="submit">添加馆藏副本</button>
-      <p v-if="errorMessage" style="color: red;">{{ errorMessage }}</p>
-    </form>
+    <div class="collections-grid">
+      <div v-for="coll in collections" :key="coll.id" class="collection-card">
+        <h4>{{ coll.book_title }}</h4>
+        <p><strong>作者:</strong> {{ coll.book_author }}</p>
+        <p><strong>出版社:</strong> {{ coll.publisher_name }}</p>
+        <p><strong>状态:</strong> <span :class="statusClass(coll.status)">{{ coll.status }}</span></p>
+        <p v-if="coll.status === '已借出'"><strong>借阅人:</strong> {{ coll.borrower_name }}</p>
+        <p v-if="coll.status === '已借出'"><strong>借阅时间:</strong> {{ coll.borrow_time }}</p>
+        <div class="card-actions">
+          <button v-if="coll.status === '在馆'" @click="borrowCollection(coll.id)" class="gradient-button">借阅</button>
+          <button v-if="coll.status === '已借出'" @click="returnCollection(coll.id)" class="gradient-button">归还</button>
+          <button @click="deleteCollection(coll.id)" class="delete-button">删除</button>
+        </div>
+      </div>
+    </div>
 
-    <hr />
-
-    <!-- 馆藏列表 -->
-    <table>
-      <thead>
-        <tr>
-          <th>馆藏ID</th>
-          <th>书名</th>
-          <th>作者</th>
-          <th>出版社</th>
-          <th>状态</th>
-          <th>借阅人</th>
-          <th>借阅时间</th>
-          <th>操作</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="coll in collections" :key="coll.id">
-          <td>{{ coll.id }}</td>
-          <td>{{ coll.book_title }}</td>
-          <td>{{ coll.book_author }}</td>
-          <td>{{ coll.publisher_name }}</td>
-          <td>{{ coll.status }}</td>
-          <td>{{ coll.borrower_name || '-' }}</td>
-          <td>{{ coll.borrow_time || '-' }}</td>
-          <td>
-            <button v-if="coll.status === '在馆'" @click="borrowCollection(coll.id)">借阅</button>
-            <button v-if="coll.status === '已借出'" @click="returnCollection(coll.id)">归还</button>
-            <button @click="deleteCollection(coll.id)">删除</button>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+    <div class="pagination-controls">
+      <button @click="changePage(currentPage - 1)" :disabled="currentPage <= 1" class="gradient-button">上一页</button>
+      <span>第 {{ currentPage }} / {{ totalPages }} 页</span>
+      <button @click="changePage(currentPage + 1)" :disabled="currentPage >= totalPages" class="gradient-button">下一页</button>
+    </div>
   </div>
 </template>
 
@@ -69,7 +57,10 @@ export default {
       newCollection: {
         book_id: ''
       },
-      errorMessage: ''
+      errorMessage: '',
+      currentPage: 1,
+      totalPages: 1,
+      totalItems: 0,
     };
   },
   created() {
@@ -77,25 +68,42 @@ export default {
     this.fetchAllBooks();
   },
   methods: {
-    async fetchCollections(title = '') {
+    async fetchCollections(page = this.currentPage, title = this.searchTerm) {
       try {
-        const url = title ? `http://127.0.0.1:5000/api/collections?title=${title}` : 'http://127.0.0.1:5000/api/collections';
-        const response = await axios.get(url);
-        this.collections = response.data;
+        const params = { page, per_page: 10, title };
+        const response = await axios.get('http://127.0.0.1:5000/api/collections', { params });
+        this.collections = response.data.collections;
+        this.totalPages = response.data.total_pages;
+        this.currentPage = response.data.current_page;
+        this.totalItems = response.data.total_items;
       } catch (error) {
         console.error('获取馆藏列表失败:', error);
       }
     },
     async fetchAllBooks() {
       try {
-        const response = await axios.get('http://127.0.0.1:5000/api/books');
-        this.allBooks = response.data;
+        // 获取所有图书用于下拉列表，这里可以优化为分页或搜索
+        const response = await axios.get('http://127.0.0.1:5000/api/books', { params: { per_page: 1000 } });
+        this.allBooks = response.data.books;
       } catch (error) {
         console.error('获取所有图书列表失败:', error);
       }
     },
     searchCollections() {
-      this.fetchCollections(this.searchTerm);
+      this.currentPage = 1;
+      this.fetchCollections();
+    },
+    changePage(page) {
+      if (page > 0 && page <= this.totalPages) {
+        this.currentPage = page;
+        this.fetchCollections();
+      }
+    },
+    statusClass(status) {
+      return {
+        'status-in-library': status === '在馆',
+        'status-borrowed': status === '已借出',
+      };
     },
     async addCollection() {
       this.errorMessage = '';
@@ -144,3 +152,114 @@ export default {
   }
 };
 </script>
+
+<style scoped>
+.collections-container {
+  padding: 2rem;
+  font-family: 'Arial', sans-serif;
+}
+
+.controls-container {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 2rem;
+}
+
+.search-form, .add-collection-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.search-form input, .add-collection-form select {
+  padding: 0.5rem;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+}
+
+.gradient-button {
+  padding: 0.5rem 1rem;
+  border: none;
+  border-radius: 4px;
+  color: white;
+  background-image: linear-gradient(to right, #4facfe 0%, #00f2fe 100%);
+  cursor: pointer;
+  transition: opacity 0.3s;
+}
+
+.gradient-button:hover {
+  opacity: 0.8;
+}
+
+.gradient-button:disabled {
+  background-image: linear-gradient(to right, #b2b2b2 0%, #e0e0e0 100%);
+  cursor: not-allowed;
+}
+
+.delete-button {
+  padding: 0.5rem 1rem;
+  border: none;
+  border-radius: 4px;
+  color: white;
+  background-color: #ff4d4d;
+  cursor: pointer;
+  transition: background-color 0.3s;
+}
+
+.delete-button:hover {
+  background-color: #cc0000;
+}
+
+.error-message {
+  color: red;
+  font-size: 0.9rem;
+}
+
+.collections-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 1.5rem;
+}
+
+.collection-card {
+  background: #fff;
+  border-radius: 8px;
+  padding: 1.5rem;
+  box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+  transition: transform 0.2s;
+}
+
+.collection-card:hover {
+  transform: translateY(-5px);
+}
+
+.collection-card h4 {
+  margin-top: 0;
+  color: #333;
+}
+
+.status-in-library {
+  color: green;
+  font-weight: bold;
+}
+
+.status-borrowed {
+  color: orange;
+  font-weight: bold;
+}
+
+.card-actions {
+  margin-top: 1rem;
+  display: flex;
+  gap: 0.5rem;
+}
+
+.pagination-controls {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-top: 2rem;
+  gap: 1rem;
+}
+</style>

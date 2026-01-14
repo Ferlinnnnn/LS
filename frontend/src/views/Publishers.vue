@@ -1,56 +1,63 @@
 <template>
-  <div>
-    <h2>出版社信息管理</h2>
+  <div class="publishers-container">
+    <h2 class="page-title">出版社信息管理</h2>
 
-    <!-- 搜索功能 -->
-    <form @submit.prevent="searchPublishers">
-      <input type="text" v-model="searchName" placeholder="按名称搜索" />
-      <button type="submit">搜索</button>
-    </form>
+    <!-- 搜索 -->
+    <div class="card search-card">
+      <form @submit.prevent="searchPublishers" class="search-form">
+        <input type="text" v-model="searchName" placeholder="按名称搜索..." class="search-input" />
+        <button type="submit" class="btn search-btn">搜索</button>
+      </form>
+    </div>
 
-    <hr />
-
-    <!-- 添加出版社表单 -->
-    <form @submit.prevent="addPublisher">
-      <h3>添加新出版社</h3>
-      <input type="text" v-model="newPublisher.name" placeholder="出版社名称" required />
-      <button type="submit">添加出版社</button>
-      <p v-if="errorMessage" style="color: red;">{{ errorMessage }}</p>
-    </form>
-
-    <hr />
+    <!-- 添加出版社 -->
+    <div class="card add-publisher-card">
+      <h3 class="card-title">添加新出版社</h3>
+      <form @submit.prevent="addPublisher" class="add-publisher-form">
+        <input type="text" v-model="newPublisher.name" placeholder="出版社名称" required />
+        <button type="submit" class="btn add-btn">确认添加</button>
+        <p v-if="errorMessage" class="error-message">{{ errorMessage }}</p>
+      </form>
+    </div>
 
     <!-- 出版社列表 -->
-    <table>
-      <thead>
-        <tr>
-          <th>ID</th>
-          <th>名称</th>
-          <th>操作</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="publisher in publishers" :key="publisher.id">
-          <td>{{ publisher.id }}</td>
-          <!-- 显示模式 -->
-          <template v-if="editId !== publisher.id">
-            <td>{{ publisher.name }}</td>
-            <td>
-              <button @click="toggleEdit(publisher)">修改</button>
-              <button @click="deletePublisher(publisher.id)">删除</button>
-            </td>
-          </template>
-          <!-- 编辑模式 -->
-          <template v-else>
-            <td><input type="text" v-model="editPublisher.name" /></td>
-            <td>
-              <button @click="savePublisher(publisher.id)">保存</button>
-              <button @click="toggleEdit(null)">取消</button>
-            </td>
-          </template>
-        </tr>
-      </tbody>
-    </table>
+    <div class="card publisher-list-card">
+      <table class="publisher-table">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>名称</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="publisher in publishers" :key="publisher.id">
+            <td>{{ publisher.id }}</td>
+            <template v-if="editId !== publisher.id">
+              <td>{{ publisher.name }}</td>
+              <td>
+                <button @click="toggleEdit(publisher)" class="btn-small edit-btn">修改</button>
+                <button @click="deletePublisher(publisher.id)" class="btn-small delete-btn">删除</button>
+              </td>
+            </template>
+            <template v-else>
+              <td><input type="text" v-model="editPublisher.name" /></td>
+              <td>
+                <button @click="savePublisher(publisher.id)" class="btn-small save-btn">保存</button>
+                <button @click="toggleEdit(null)" class="btn-small cancel-btn">取消</button>
+              </td>
+            </template>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- 分页 -->
+    <div class="pagination">
+      <button @click="changePage(currentPage - 1)" :disabled="currentPage <= 1" class="page-btn">上一页</button>
+      <span>第 {{ currentPage }} 页 / 共 {{ totalPages }} 页</span>
+      <button @click="changePage(currentPage + 1)" :disabled="currentPage >= totalPages" class="page-btn">下一页</button>
+    </div>
   </div>
 </template>
 
@@ -61,40 +68,47 @@ export default {
   data() {
     return {
       publishers: [],
-      newPublisher: {
-        name: ''
-      },
+      newPublisher: { name: '' },
       errorMessage: '',
       editId: null,
       editPublisher: {},
-      searchName: ''
+      searchName: '',
+      currentPage: 1,
+      totalPages: 1,
+      totalItems: 0,
     };
   },
   created() {
     this.fetchPublishers();
   },
   methods: {
-    async fetchPublishers(searchTerm = '') {
+    async fetchPublishers(page = this.currentPage, name = this.searchName) {
       try {
-        let url = 'http://127.0.0.1:5000/api/publishers';
-        if (searchTerm) {
-          url += `?name=${searchTerm}`;
-        }
-        const response = await axios.get(url);
-        this.publishers = response.data;
+        const params = { page, per_page: 10, name };
+        const response = await axios.get('http://127.0.0.1:5000/api/publishers', { params });
+        this.publishers = response.data.publishers;
+        this.totalPages = response.data.total_pages;
+        this.currentPage = response.data.current_page;
+        this.totalItems = response.data.total_items;
       } catch (error) {
         console.error('获取出版社列表失败:', error);
       }
     },
     searchPublishers() {
-      this.fetchPublishers(this.searchName);
+      this.currentPage = 1;
+      this.fetchPublishers();
+    },
+    changePage(page) {
+      if (page > 0 && page <= this.totalPages) {
+        this.fetchPublishers(page);
+      }
     },
     async addPublisher() {
       this.errorMessage = '';
       try {
         await axios.post('http://127.0.0.1:5000/api/publishers', this.newPublisher);
         this.newPublisher.name = '';
-        this.fetchPublishers();
+        this.fetchPublishers(1);
       } catch (error) {
         this.errorMessage = error.response?.data?.message || '添加出版社失败';
         console.error('添加出版社失败:', error);
@@ -115,7 +129,7 @@ export default {
       try {
         await axios.put(`http://127.0.0.1:5000/api/publishers/${id}`, this.editPublisher);
         this.toggleEdit(null);
-        this.fetchPublishers();
+        this.fetchPublishers(this.currentPage);
       } catch (error) {
         this.errorMessage = error.response?.data?.message || '更新出版社失败';
         console.error('更新出版社失败:', error);
@@ -125,7 +139,7 @@ export default {
       if (confirm('确定要删除这个出版社吗？')) {
         try {
           await axios.delete(`http://127.0.0.1:5000/api/publishers/${id}`);
-          this.fetchPublishers();
+          this.fetchPublishers(this.currentPage);
         } catch (error) {
           console.error('删除出版社失败:', error);
           alert('删除出版社失败！');
@@ -135,3 +149,162 @@ export default {
   }
 };
 </script>
+
+<style scoped>
+.publishers-container {
+  padding: 2rem;
+  background-color: #f4f7f9;
+}
+
+.page-title {
+  font-size: 2rem;
+  color: #333;
+  margin-bottom: 2rem;
+  text-align: center;
+}
+
+.card {
+  background: #ffffff;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  padding: 2rem;
+  margin-bottom: 2rem;
+  transition: all 0.3s ease;
+}
+
+.card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+}
+
+.card-title {
+  font-size: 1.5rem;
+  color: #34495e;
+  margin-bottom: 1.5rem;
+  border-bottom: 2px solid #e0e0e0;
+  padding-bottom: 0.5rem;
+}
+
+/* Forms */
+.search-form, .add-publisher-form {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+input[type="text"] {
+  flex-grow: 1;
+  padding: 0.8rem 1rem;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  font-size: 1rem;
+  transition: border-color 0.3s;
+}
+
+input[type="text"]:focus {
+  outline: none;
+  border-color: #3498db;
+}
+
+/* Buttons */
+.btn {
+  padding: 0.8rem 1.5rem;
+  border: none;
+  border-radius: 4px;
+  color: white;
+  font-size: 1rem;
+  cursor: pointer;
+  transition: background-color 0.3s, transform 0.2s;
+}
+
+.btn:hover {
+  transform: translateY(-2px);
+}
+
+.search-btn {
+  background: linear-gradient(45deg, #3498db, #2980b9);
+}
+
+.add-btn {
+  background: linear-gradient(45deg, #2ecc71, #27ae60);
+}
+
+.btn-small {
+  padding: 0.4rem 0.8rem;
+  font-size: 0.8rem;
+  margin-right: 0.5rem;
+  border: none;
+  border-radius: 3px;
+  color: white;
+  cursor: pointer;
+  transition: opacity 0.3s;
+}
+
+.btn-small:hover {
+  opacity: 0.85;
+}
+
+.save-btn { background-color: #f39c12; }
+.cancel-btn { background-color: #7f8c8d; }
+.edit-btn { background-color: #3498db; }
+.delete-btn { background-color: #e74c3c; }
+
+/* Table */
+.publisher-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 1rem;
+}
+
+.publisher-table th,
+.publisher-table td {
+  padding: 1rem;
+  text-align: left;
+  border-bottom: 1px solid #e0e0e0;
+}
+
+.publisher-table th {
+  background-color: #f8f9fa;
+  font-weight: 600;
+  color: #34495e;
+}
+
+.publisher-table tbody tr:hover {
+  background-color: #f1f5f8;
+}
+
+/* Pagination */
+.pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-top: 2rem;
+  gap: 1rem;
+}
+
+.page-btn {
+  padding: 0.6rem 1.2rem;
+  border: 1px solid #3498db;
+  background-color: white;
+  color: #3498db;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background-color 0.3s, color 0.3s;
+}
+
+.page-btn:hover:not(:disabled) {
+  background-color: #3498db;
+  color: white;
+}
+
+.page-btn:disabled {
+  border-color: #ccc;
+  color: #ccc;
+  cursor: not-allowed;
+}
+
+.error-message {
+  color: #e74c3c;
+  margin-left: 1rem;
+}
+</style>

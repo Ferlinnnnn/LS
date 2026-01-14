@@ -125,12 +125,23 @@ def handle_reader(reader_id):
 @app.route('/api/publishers', methods=['GET', 'POST'])
 def handle_publishers():
     if request.method == 'GET':
+        page = request.args.get('page', 1, type=int)
+        per_page = request.args.get('per_page', 10, type=int)
+        
+        query = Publisher.query
         search_name = request.args.get('name')
         if search_name:
-            publishers = Publisher.query.filter(Publisher.name.like(f"%{search_name}%")).all()
-        else:
-            publishers = Publisher.query.all()
-        return jsonify([{'id': p.id, 'name': p.name} for p in publishers])
+            query = query.filter(Publisher.name.like(f"%{search_name}%"))
+        
+        pagination = query.paginate(page=page, per_page=per_page, error_out=False)
+        publishers = pagination.items
+        
+        return jsonify({
+            'publishers': [{'id': p.id, 'name': p.name} for p in publishers],
+            'total_pages': pagination.pages,
+            'current_page': pagination.page,
+            'total_items': pagination.total
+        })
     
     if request.method == 'POST':
         data = request.get_json()
@@ -243,35 +254,39 @@ def handle_book(book_id):
 @app.route('/api/collections', methods=['GET', 'POST'])
 def handle_collections():
     if request.method == 'GET':
-        query = LibraryCollection.query.outerjoin(Book, LibraryCollection.book_id == Book.id).outerjoin(Publisher, Book.publisher_id == Publisher.id)
+        page = request.args.get('page', 1, type=int)
+        per_page = request.args.get('per_page', 10, type=int)
+
+        query = LibraryCollection.query.options(
+            joinedload(LibraryCollection.book).joinedload(Book.publisher)
+        )
         
         search_title = request.args.get('title')
         if search_title:
             query = query.filter(Book.title.like(f"%{search_title}%"))
 
-        collections = query.all()
+        pagination = query.paginate(page=page, per_page=per_page, error_out=False)
+        collections = pagination.items
+        
         results = []
         for coll in collections:
-            book_title = '未知图书'
-            book_author = '未知作者'
-            publisher_name = '未知出版社'
-            if coll.book:
-                book_title = coll.book.title
-                book_author = coll.book.author
-                if coll.book.publisher:
-                    publisher_name = coll.book.publisher.name
-
             results.append({
                 'id': coll.id,
                 'book_id': coll.book_id,
-                'book_title': book_title,
-                'book_author': book_author,
-                'publisher_name': publisher_name,
+                'book_title': coll.book.title if coll.book else '未知图书',
+                'book_author': coll.book.author if coll.book else '未知作者',
+                'publisher_name': coll.book.publisher.name if coll.book and coll.book.publisher else '未知出版社',
                 'status': coll.status,
                 'borrower_name': coll.borrower_name,
                 'borrow_time': coll.borrow_time.strftime('%Y-%m-%d %H:%M:%S') if coll.borrow_time else None
             })
-        return jsonify(results)
+        
+        return jsonify({
+            'collections': results,
+            'total_pages': pagination.pages,
+            'current_page': pagination.page,
+            'total_items': pagination.total
+        })
 
     if request.method == 'POST':
         data = request.get_json()
@@ -363,31 +378,47 @@ def return_collection(collection_id):
 # Fine Management
 @app.route('/api/fines', methods=['GET'])
 def get_unpaid_fines():
-    # 查找所有逾期且未缴纳罚款的借阅记录
-    unpaid_fines = BorrowRecord.query.filter(
+    page = request.args.get('page', 1, type=int)
+    per_page = request.args.get('per_page', 10, type=int)
+    search_reader_name = request.args.get('reader_name')
+
+    # 基础查询：查找所有逾期且未缴纳罚款的借阅记录
+    query = BorrowRecord.query.filter(
         BorrowRecord.return_date > BorrowRecord.due_date,
-        ~BorrowRecord.query.filter(BorrowRecord.id == FineRecord.borrow_record_id).exists()
-    ).all()
+        ~db.session.query(FineRecord.borrow_record_id).filter(FineRecord.borrow_record_id == BorrowRecord.id).exists()
+    ).options(
+        joinedload(BorrowRecord.reader),
+        joinedload(BorrowRecord.collection).joinedload(LibraryCollection.book)
+    )
+
+    # 如果提供了读者姓名用于搜索，则添加过滤条件
+    if search_reader_name:
+        query = query.join(Reader).filter(Reader.name.like(f"%{search_reader_name}%"))
+
+    pagination = query.paginate(page=page, per_page=per_page, error_out=False)
+    unpaid_records = pagination.items
 
     results = []
-    for record in unpaid_fines:
+    for record in unpaid_records:
         # 计算罚款金额，例如每天0.5元
         overdue_days = (record.return_date - record.due_date).days
         fine_amount = overdue_days * 0.5
         
-        reader = Reader.query.get(record.reader_id)
-        collection = LibraryCollection.query.get(record.collection_id)
-        book = Book.query.get(collection.book_id) if collection else None
-
         results.append({
             'borrow_record_id': record.id,
-            'reader_name': reader.name if reader else '未知读者',
-            'book_title': book.title if book else '未知图书',
+            'reader_name': record.reader.name if record.reader else '未知读者',
+            'book_title': record.collection.book.title if record.collection and record.collection.book else '未知图书',
             'due_date': record.due_date.strftime('%Y-%m-%d'),
             'return_date': record.return_date.strftime('%Y-%m-%d'),
             'fine_amount': fine_amount
         })
-    return jsonify(results)
+        
+    return jsonify({
+        'fines': results,
+        'total_pages': pagination.pages,
+        'current_page': pagination.page,
+        'total_items': pagination.total
+    })
 
 @app.route('/api/fines/<int:borrow_record_id>/pay', methods=['POST'])
 def pay_fine(borrow_record_id):
@@ -404,6 +435,43 @@ def pay_fine(borrow_record_id):
     db.session.add(new_fine_record)
     db.session.commit()
     return jsonify({'message': '罚款缴纳成功'}), 200
+
+
+@app.route('/api/borrowed-collections', methods=['GET'])
+def get_borrowed_collections():
+    page = request.args.get('page', 1, type=int)
+    per_page = request.args.get('per_page', 10, type=int)
+
+    query = LibraryCollection.query.filter_by(status='已借出').options(
+        joinedload(LibraryCollection.book).joinedload(Book.publisher)
+    )
+    
+    search_title = request.args.get('title')
+    if search_title:
+        query = query.filter(Book.title.like(f"%{search_title}%"))
+
+    pagination = query.paginate(page=page, per_page=per_page, error_out=False)
+    collections = pagination.items
+    
+    results = []
+    for coll in collections:
+        results.append({
+            'id': coll.id,
+            'book_id': coll.book_id,
+            'book_title': coll.book.title if coll.book else '未知图书',
+            'book_author': coll.book.author if coll.book else '未知作者',
+            'publisher_name': coll.book.publisher.name if coll.book and coll.book.publisher else '未知出版社',
+            'status': coll.status,
+            'borrower_name': coll.borrower_name,
+            'borrow_time': coll.borrow_time.strftime('%Y-%m-%d %H:%M:%S') if coll.borrow_time else None
+        })
+    
+    return jsonify({
+        'collections': results,
+        'total_pages': pagination.pages,
+        'current_page': pagination.page,
+        'total_items': pagination.total
+    })
 
 
 @app.route('/api/borrow', methods=['POST'])
