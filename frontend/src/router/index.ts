@@ -3,6 +3,8 @@ import LoginView from '../views/Login.vue'
 import HomeView from '../views/Home.vue'
 
 import ReadersView from '../views/Readers.vue'
+import PublishersView from '../views/Publishers.vue'
+import BooksView from '../views/Books.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -21,6 +23,16 @@ const router = createRouter({
       path: '/readers',
       name: 'readers',
       component: ReadersView
+    },
+    {
+      path: '/publishers',
+      name: 'publishers',
+      component: PublishersView
+    },
+    {
+      path: '/books',
+      name: 'books',
+      component: BooksView
     },
     {
       path: '/about',
