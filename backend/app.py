@@ -2,7 +2,7 @@ from flask import Flask, jsonify, request
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy.orm import joinedload
 from flask_cors import CORS
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 
 app = Flask(__name__)
 CORS(app) # 启用CORS
@@ -171,12 +171,17 @@ def handle_publisher(publisher_id):
 @app.route('/api/books', methods=['GET', 'POST'])
 def handle_books():
     if request.method == 'GET':
+        page = request.args.get('page', 1, type=int)
+        per_page = request.args.get('per_page', 10, type=int)
+        
         query = Book.query.options(joinedload(Book.publisher))
         search_title = request.args.get('title')
         if search_title:
             query = query.filter(Book.title.like(f"%{search_title}%"))
         
-        books = query.all()
+        pagination = query.paginate(page=page, per_page=per_page, error_out=False)
+        books = pagination.items
+        
         results = []
         for book in books:
             results.append({
@@ -188,7 +193,13 @@ def handle_books():
                 'publication_date': book.publication_date.strftime('%Y-%m-%d'),
                 'isbn': book.isbn
             })
-        return jsonify(results)
+        
+        return jsonify({
+            'books': results,
+            'total_pages': pagination.pages,
+            'current_page': pagination.page,
+            'total_items': pagination.total
+        })
 
     if request.method == 'POST':
         data = request.get_json()
@@ -313,11 +324,133 @@ def return_collection(collection_id):
     if collection.status == '在馆':
         return jsonify({'message': '该书已在馆，无需归还'}), 400
 
-    collection.status = '在馆'
-    collection.borrower_name = None
-    collection.borrow_time = None
+    try:
+        # 查找最新的、尚未归还的借阅记录
+        borrow_record = BorrowRecord.query.filter_by(
+            collection_id=collection.id,
+            return_date=None
+        ).order_by(BorrowRecord.borrow_date.desc()).first()
+
+        if not borrow_record:
+            # 如果找不到匹配的借阅记录，这可能是一个数据不一致的问题
+            # 但为了系统的健壮性，我们仍然允许将书籍状态强制改回“在馆”
+            collection.status = '在馆'
+            collection.borrower_name = None
+            collection.borrow_time = None
+            db.session.commit()
+            return jsonify({'message': '未找到匹配的借阅记录，但已强制归还'}), 200
+
+        # 更新借阅记录
+        borrow_record.return_date = datetime.now(timezone.utc)
+
+        # 更新读者信息
+        reader = Reader.query.get(borrow_record.reader_id)
+        if reader and reader.borrowed_count > 0:
+            reader.borrowed_count -= 1
+
+        # 更新馆藏信息
+        collection.status = '在馆'
+        collection.borrower_name = None
+        collection.borrow_time = None
+
+        db.session.commit()
+        return jsonify({'message': '归还成功'})
+
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'message': f'服务器错误: {str(e)}'}), 500
+
+# Fine Management
+@app.route('/api/fines', methods=['GET'])
+def get_unpaid_fines():
+    # 查找所有逾期且未缴纳罚款的借阅记录
+    unpaid_fines = BorrowRecord.query.filter(
+        BorrowRecord.return_date > BorrowRecord.due_date,
+        ~BorrowRecord.query.filter(BorrowRecord.id == FineRecord.borrow_record_id).exists()
+    ).all()
+
+    results = []
+    for record in unpaid_fines:
+        # 计算罚款金额，例如每天0.5元
+        overdue_days = (record.return_date - record.due_date).days
+        fine_amount = overdue_days * 0.5
+        
+        reader = Reader.query.get(record.reader_id)
+        collection = LibraryCollection.query.get(record.collection_id)
+        book = Book.query.get(collection.book_id) if collection else None
+
+        results.append({
+            'borrow_record_id': record.id,
+            'reader_name': reader.name if reader else '未知读者',
+            'book_title': book.title if book else '未知图书',
+            'due_date': record.due_date.strftime('%Y-%m-%d'),
+            'return_date': record.return_date.strftime('%Y-%m-%d'),
+            'fine_amount': fine_amount
+        })
+    return jsonify(results)
+
+@app.route('/api/fines/<int:borrow_record_id>/pay', methods=['POST'])
+def pay_fine(borrow_record_id):
+    borrow_record = BorrowRecord.query.get_or_404(borrow_record_id)
+
+    # 检查是否已缴纳罚款
+    if FineRecord.query.filter_by(borrow_record_id=borrow_record.id).first():
+        return jsonify({'message': '该笔罚款已缴纳'}), 400
+
+    new_fine_record = FineRecord(
+        borrow_record_id=borrow_record.id,
+        payment_date=datetime.now(timezone.utc)
+    )
+    db.session.add(new_fine_record)
     db.session.commit()
-    return jsonify({'message': '归还成功'})
+    return jsonify({'message': '罚款缴纳成功'}), 200
+
+
+@app.route('/api/borrow', methods=['POST'])
+def borrow_book():
+    data = request.get_json()
+    reader_id = data.get('reader_id')
+    collection_id = data.get('collection_id')
+
+    if not reader_id or not collection_id:
+        return jsonify({'message': '缺少读者ID或馆藏ID'}), 400
+
+    try:
+        reader = Reader.query.get(reader_id)
+        if not reader:
+            return jsonify({'message': '读者不存在'}), 404
+
+        collection = LibraryCollection.query.get(collection_id)
+        if not collection:
+            return jsonify({'message': '馆藏不存在'}), 404
+
+        if collection.status != '在馆':
+            return jsonify({'message': '该书已被借出或状态异常'}), 400
+
+        # 更新馆藏信息
+        collection.status = '已借出'
+        collection.borrower_name = reader.name # 使用读者姓名
+        collection.borrow_time = datetime.now(timezone.utc)
+
+        # 更新读者已借数量
+        reader.borrowed_count += 1
+
+        # 创建借阅记录
+        borrow_record = BorrowRecord(
+            reader_id=reader.id,
+            collection_id=collection.id,
+            borrow_date=datetime.now(timezone.utc),
+            due_date=datetime.now(timezone.utc) + timedelta(days=30) # 假设借期为30天
+        )
+        db.session.add(borrow_record)
+
+        db.session.commit()
+        return jsonify({'message': '借阅成功'}), 200
+
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'message': f'服务器错误: {str(e)}'}), 500
+
 
 
 

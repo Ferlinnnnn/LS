@@ -1,6 +1,22 @@
 <template>
   <div>
-    <h2>图书借阅管理</h2>
+    <h2>图书借阅</h2>
+    <form @submit.prevent="borrowBook">
+      <div>
+        <label for="readerId">读者ID:</label>
+        <input type="number" id="readerId" v-model.number="borrowData.reader_id" required />
+      </div>
+      <div>
+        <label for="collectionId">馆藏ID:</label>
+        <input type="number" id="collectionId" v-model.number="borrowData.collection_id" required />
+      </div>
+      <button type="submit">确认借阅</button>
+    </form>
+    <p v-if="borrowMessage">{{ borrowMessage }}</p>
+
+    <hr />
+
+    <h2>图书归还</h2>
 
     <!-- 搜索 -->
     <form @submit.prevent="searchBorrowedBooks">
@@ -51,6 +67,11 @@ export default {
     return {
       allCollections: [],
       searchTerm: '',
+      borrowData: {
+        reader_id: null,
+        collection_id: null,
+      },
+      borrowMessage: '',
     };
   },
   computed: {
@@ -76,7 +97,23 @@ export default {
     },
     searchBorrowedBooks() {
       // The computed property will automatically filter the list based on searchTerm
-      // This method is just here to trigger the form submission
+    },
+    async borrowBook() {
+      this.borrowMessage = '';
+      if (!this.borrowData.reader_id || !this.borrowData.collection_id) {
+        this.borrowMessage = '读者ID和馆藏ID不能为空';
+        return;
+      }
+      try {
+        const response = await axios.post('http://127.0.0.1:5000/api/borrow', this.borrowData);
+        this.borrowMessage = response.data.message;
+        this.borrowData.reader_id = null;
+        this.borrowData.collection_id = null;
+        this.fetchCollections(); // 重新获取列表以更新状态
+      } catch (error) {
+        this.borrowMessage = error.response?.data?.message || '借阅失败';
+        console.error('借阅失败:', error);
+      }
     },
     async returnCollection(id) {
       if (confirm('确定要归还这本书吗？')) {
