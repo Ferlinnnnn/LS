@@ -2,7 +2,7 @@ from flask import Flask, jsonify, request
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy.orm import joinedload
 from flask_cors import CORS
-from datetime import datetime
+from datetime import datetime, timezone
 
 app = Flask(__name__)
 CORS(app) # 启用CORS
@@ -41,6 +41,8 @@ class LibraryCollection(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     book_id = db.Column(db.Integer, db.ForeignKey('book.id'), nullable=False)
     status = db.Column(db.String(50), default='在馆') # 在馆, 已借出
+    borrower_name = db.Column(db.String(100), nullable=True)
+    borrow_time = db.Column(db.DateTime, nullable=True)
 
 class BorrowRecord(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -225,6 +227,99 @@ def handle_book(book_id):
         db.session.delete(book)
         db.session.commit()
         return jsonify({'message': '图书删除成功'})
+
+# Library Collection Management
+@app.route('/api/collections', methods=['GET', 'POST'])
+def handle_collections():
+    if request.method == 'GET':
+        query = LibraryCollection.query.outerjoin(Book, LibraryCollection.book_id == Book.id).outerjoin(Publisher, Book.publisher_id == Publisher.id)
+        
+        search_title = request.args.get('title')
+        if search_title:
+            query = query.filter(Book.title.like(f"%{search_title}%"))
+
+        collections = query.all()
+        results = []
+        for coll in collections:
+            book_title = '未知图书'
+            book_author = '未知作者'
+            publisher_name = '未知出版社'
+            if coll.book:
+                book_title = coll.book.title
+                book_author = coll.book.author
+                if coll.book.publisher:
+                    publisher_name = coll.book.publisher.name
+
+            results.append({
+                'id': coll.id,
+                'book_id': coll.book_id,
+                'book_title': book_title,
+                'book_author': book_author,
+                'publisher_name': publisher_name,
+                'status': coll.status,
+                'borrower_name': coll.borrower_name,
+                'borrow_time': coll.borrow_time.strftime('%Y-%m-%d %H:%M:%S') if coll.borrow_time else None
+            })
+        return jsonify(results)
+
+    if request.method == 'POST':
+        data = request.get_json()
+        if 'book_id' not in data:
+            return jsonify({'message': '缺少 book_id'}), 400
+        
+        new_collection = LibraryCollection(book_id=data['book_id'])
+        db.session.add(new_collection)
+        db.session.commit()
+        return jsonify({'message': '馆藏添加成功'}), 201
+
+@app.route('/api/collections/<int:collection_id>', methods=['PUT', 'DELETE'])
+def handle_collection(collection_id):
+    collection = LibraryCollection.query.get_or_404(collection_id)
+
+    if request.method == 'PUT':
+        data = request.get_json()
+        if 'status' not in data:
+            return jsonify({'message': '缺少 status'}), 400
+        collection.status = data['status']
+        db.session.commit()
+        return jsonify({'message': '馆藏状态更新成功'})
+
+    if request.method == 'DELETE':
+        # 同样，实际项目中删除前需检查是否有关联的借阅记录
+        db.session.delete(collection)
+        db.session.commit()
+        return jsonify({'message': '馆藏删除成功'})
+
+@app.route('/api/collections/<int:collection_id>/borrow', methods=['POST'])
+def borrow_collection(collection_id):
+    collection = LibraryCollection.query.get_or_404(collection_id)
+    if collection.status == '已借出':
+        return jsonify({'message': '该书已被借出'}), 400
+
+    data = request.get_json()
+    borrower_name = data.get('borrower_name')
+    if not borrower_name:
+        return jsonify({'message': '缺少借阅人姓名'}), 400
+
+    collection.status = '已借出'
+    collection.borrower_name = borrower_name
+    collection.borrow_time = datetime.now(timezone.utc)
+    db.session.commit()
+    return jsonify({'message': '借阅成功'})
+
+@app.route('/api/collections/<int:collection_id>/return', methods=['POST'])
+def return_collection(collection_id):
+    collection = LibraryCollection.query.get_or_404(collection_id)
+    if collection.status == '在馆':
+        return jsonify({'message': '该书已在馆，无需归还'}), 400
+
+    collection.status = '在馆'
+    collection.borrower_name = None
+    collection.borrow_time = None
+    db.session.commit()
+    return jsonify({'message': '归还成功'})
+
+
 
 
 

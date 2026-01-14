@@ -35,6 +35,16 @@ const router = createRouter({
       component: BooksView
     },
     {
+      path: '/collections',
+      name: 'Collections',
+      component: () => import('../views/Collections.vue')
+    },
+    {
+      path: '/borrow',
+      name: 'Borrowing',
+      component: () => import('../views/Borrowing.vue')
+    },
+    {
       path: '/about',
       name: 'about',
       // route level code-splitting
